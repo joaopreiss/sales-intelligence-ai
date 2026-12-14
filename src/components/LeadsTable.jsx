@@ -169,7 +169,7 @@ function LeadsTable({
                 <th className="px-6 py-3.5">Prioridade</th>
                 <th className="px-6 py-3.5" aria-sort={opportunityView ? "descending" : undefined}>Score Preditivo</th>
                 <th className="px-6 py-3.5">Temperatura</th>
-                <th className="px-6 py-3.5 text-right">Ação</th>
+                <th className="px-6 py-3.5 text-center">Ação</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-white/[0.04]">
@@ -311,7 +311,7 @@ function LeadsTable({
                       </td>
 
                       {/* Coluna 7: Ação */}
-                      <td className="px-6 py-4 text-right">
+                      <td className="px-6 py-4 text-center">
                         <button
                           type="button"
                           onClick={(event) => {
