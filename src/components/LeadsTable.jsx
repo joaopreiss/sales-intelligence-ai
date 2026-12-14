@@ -29,7 +29,11 @@ function LeadsTable({
   const [leadSelecionado, setLeadSelecionado] = useState(null)
   const [buscaTabela, setBuscaTabela] = useState('')
   const drawerRef = useRef(null)
-  const DetailOverlay = workspaceView ? 'dialog' : 'div'
+
+  const fecharDetalhes = () => {
+    drawerRef.current?.close()
+    setLeadSelecionado(null)
+  }
 
   useEffect(() => {
     const drawer = drawerRef.current
@@ -333,180 +337,83 @@ function LeadsTable({
         </div>
       </div>
 
-      {/* Modal / Sheet de Detalhes do Lead (Glassmorphism Dark) */}
       {leadSelecionado && (
-        <DetailOverlay
-          ref={workspaceView ? drawerRef : undefined}
-          aria-labelledby={workspaceView ? 'lead-detail-title' : undefined}
-          className={workspaceView ? 'lead-drawer' : 'fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-md p-4'}
-          onCancel={workspaceView ? (event) => {
+        <dialog
+          ref={drawerRef}
+          aria-labelledby="lead-detail-title"
+          className={workspaceView ? 'lead-detail lead-drawer' : 'lead-detail lead-detail--centered'}
+          onCancel={(event) => {
             event.preventDefault()
-            setLeadSelecionado(null)
-          } : undefined}
+            fecharDetalhes()
+          }}
           onClick={(event) => {
-            if (event.target === event.currentTarget) setLeadSelecionado(null)
+            if (event.target === event.currentTarget) fecharDetalhes()
           }}
         >
-          <section
-            role={workspaceView ? undefined : "dialog"}
-            aria-modal={workspaceView ? undefined : true}
-            aria-labelledby="lead-detail-title"
-            className={workspaceView ? "lead-drawer-content" : "max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-3xl border border-white/[0.1] bg-[#0E121B] shadow-2xl shadow-black ring-1 ring-white/10"}
-            onClick={(event) => event.stopPropagation()}
-          >
-            {/* Modal Header */}
-            <div className="relative flex items-start justify-between border-b border-white/[0.07] bg-gradient-to-r from-rose-500/[0.08] via-transparent to-transparent p-6">
+          <article>
+            <header className="lead-detail-header">
               <div>
-                <div className="flex items-center gap-2">
-                  <span className="inline-flex items-center gap-1 rounded-full border border-rose-500/25 bg-rose-500/10 px-2.5 py-0.5 text-[11px] font-medium text-rose-300">
-                    <Sparkles size={11} />
-                    Análise Preditiva
-                  </span>
-                  <span className="text-xs text-slate-400 font-mono">
-                    ID #{leadSelecionado.id}
-                  </span>
-                </div>
-                <h2
-                  id="lead-detail-title"
-                  className="mt-2 text-xl font-bold tracking-tight text-white"
-                >
-                  {workspaceView ? "Detalhes do lead" : "Diagnóstico de Inteligência Comercial"}
-                </h2>
+                <p className="flex flex-wrap items-center gap-2 text-sm text-slate-400">
+                  <span className="inline-flex items-center gap-2 font-medium text-cyan-300"><Sparkles size={15} aria-hidden="true" /> Análise preditiva</span>
+                  <span>· Lead #{leadSelecionado.id}</span>
+                </p>
+                <h2 id="lead-detail-title" className="mt-2 text-xl font-semibold">Detalhes do lead</h2>
               </div>
-              <button
-                type="button"
-                aria-label="Fechar detalhes"
-                onClick={() => setLeadSelecionado(null)}
-                className="rounded-xl border border-white/10 bg-white/5 p-2 text-slate-400 transition-colors hover:border-white/20 hover:bg-white/10 hover:text-white"
-              >
-                <X size={18} />
+              <button type="button" className="ui-control settings-close" aria-label="Fechar detalhes" onClick={fecharDetalhes}>
+                <X size={18} aria-hidden="true" />
               </button>
-            </div>
+            </header>
 
-            {/* Modal Content */}
-            <div className="space-y-5 p-6">
-              {/* Highlight Metrics */}
-              <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-                <div className="rounded-2xl border border-white/[0.06] bg-white/[0.02] p-4">
-                  <p className="text-[11px] font-medium text-slate-400">
-                    Score de Conversão
-                  </p>
-                  <p className="mt-1 text-2xl font-bold text-white tabular-nums">
-                    {leadSelecionado.lead_score ?? '—'}
-                    <span className="text-xs font-normal text-slate-500">
-                      {' '}
-                      / 100
-                    </span>
-                  </p>
-                </div>
-
-                <div className="rounded-2xl border border-white/[0.06] bg-white/[0.02] p-4">
-                  <p className="text-[11px] font-medium text-slate-400">
-                    Prioridade
-                  </p>
-                  <p className="mt-1 text-base font-semibold text-white">
-                    {formatarPrioridade(leadSelecionado.prioridade)}
-                  </p>
-                </div>
-
-                <div className="rounded-2xl border border-white/[0.06] bg-white/[0.02] p-4">
-                  <p className="text-[11px] font-medium text-slate-400">
-                    Temperatura
-                  </p>
-                  <p className="mt-1 text-base font-semibold text-rose-400">
-                    {formatarClassificacao(leadSelecionado.classificacao_lead)}
-                  </p>
-                </div>
-              </div>
-
-              {/* Mensagem Original */}
-              <div className="rounded-2xl border border-white/[0.06] bg-white/[0.02] p-4">
-                <h3 className="mb-2 flex items-center gap-2 text-xs font-semibold text-slate-300">
-                  <MessageSquare size={15} className="text-rose-400" />
-                  Mensagem Original Capturada
-                </h3>
-                <p className="whitespace-pre-wrap rounded-xl border border-white/[0.04] bg-[#07090E] p-3 text-xs leading-relaxed text-slate-300 font-mono">
-                  {leadSelecionado.mensagem || 'Nenhuma mensagem registrada.'}
-                </p>
-              </div>
-
-              {/* Necessidade Identificada */}
-              <div className="rounded-2xl border border-white/[0.06] bg-white/[0.02] p-4">
-                <h3 className="mb-2 flex items-center gap-2 text-xs font-semibold text-slate-300">
-                  <UserRound size={15} className="text-rose-400" />
-                  Necessidade & Contexto do Lead
-                </h3>
-                <p className="rounded-xl border border-white/[0.04] bg-[#07090E] p-3 text-xs leading-relaxed text-slate-300">
-                  {leadSelecionado.necessidade || 'Não informada.'}
-                </p>
-              </div>
-
-              {/* Próximo Passo Recomendado pela IA */}
-              <div className="rounded-2xl border border-rose-500/25 bg-gradient-to-br from-rose-500/[0.08] to-transparent p-4">
-                <h3 className="mb-2 flex items-center gap-2 text-xs font-semibold text-rose-300">
-                  <ArrowRight size={15} className="text-rose-400" />
-                  Próxima Ação Recomendada pela IA
-                </h3>
-                <p className="rounded-xl border border-rose-500/20 bg-[#07090E]/80 p-3 text-xs leading-relaxed text-slate-200">
-                  {leadSelecionado.proximo_passo ||
-                    'Nenhum próximo passo registrado.'}
-                </p>
-              </div>
-
-              {/* Requisito de Atendimento Humano */}
-              <div className="flex items-center justify-between gap-4 rounded-2xl border border-white/[0.06] bg-white/[0.02] p-4">
+            <div className="lead-detail-body">
+              <dl className="lead-detail-metrics">
                 <div>
-                  <p className="text-xs font-semibold text-white">
-                    Intervenção Humana
-                  </p>
-                  <p className="mt-0.5 text-[11px] text-slate-400">
-                    Indica se a IA solicita escalação imediata para um consultor.
-                  </p>
+                  <dt>Score de conversão</dt>
+                  <dd className="tabular-nums">{leadSelecionado.lead_score ?? '—'} <span>/ 100</span></dd>
                 </div>
-                <span
-                  className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-medium ${
-                    leadSelecionado.precisa_de_humano
-                      ? 'border-rose-500/30 bg-rose-500/10 text-rose-400'
-                      : 'border-emerald-500/30 bg-emerald-500/10 text-emerald-400'
-                  }`}
-                >
-                  {leadSelecionado.precisa_de_humano ? (
-                    <>
-                      <AlertCircle size={12} />
-                      Ação Necessária
-                    </>
-                  ) : (
-                    <>
-                      <CheckCircle2 size={12} />
-                      Totalmente Automatizado
-                    </>
-                  )}
-                </span>
+                <div>
+                  <dt>Prioridade</dt>
+                  <dd className="capitalize">{formatarPrioridade(leadSelecionado.prioridade)}</dd>
+                </div>
+                <div>
+                  <dt>Temperatura</dt>
+                  <dd>{formatarClassificacao(leadSelecionado.classificacao_lead)}</dd>
+                </div>
+              </dl>
+
+              <section className="lead-detail-section">
+                <h3><MessageSquare size={16} aria-hidden="true" /> Mensagem original</h3>
+                <p>{leadSelecionado.mensagem?.trim() || 'Nenhuma mensagem registrada.'}</p>
+              </section>
+
+              <section className="lead-detail-section">
+                <h3><UserRound size={16} aria-hidden="true" /> Necessidade do lead</h3>
+                <p>{leadSelecionado.necessidade?.trim() || 'Não informada.'}</p>
+              </section>
+
+              <section className="lead-detail-section intelligence-action">
+                <h3><ArrowRight size={16} aria-hidden="true" /> Próxima ação sugerida pela IA</h3>
+                <p>{leadSelecionado.proximo_passo?.trim() || 'Nenhum próximo passo registrado.'}</p>
+              </section>
+
+              <div className="lead-detail-attention">
+                <h3 className="text-sm font-semibold">Atendimento humano</h3>
+                {leadSelecionado.precisa_de_humano ? (
+                  <span className="flex items-center gap-2 text-sm font-medium text-amber-200"><AlertCircle size={16} aria-hidden="true" /> Ação necessária</span>
+                ) : (
+                  <span className="flex items-center gap-2 text-sm font-medium text-blue-success"><CheckCircle2 size={16} aria-hidden="true" /> Sem intervenção indicada</span>
+                )}
               </div>
             </div>
 
-            {/* Modal Footer */}
-            <div className="flex items-center justify-between border-t border-white/[0.07] bg-white/[0.01] p-5">
-              <span className="text-[11px] text-slate-500">
-                Categoria: {formatarCategoria(leadSelecionado.categoria)}
-                {leadSelecionado.created_at && (
-                  <>
-                    {' '}
-                    · {new Date(leadSelecionado.created_at).toLocaleString('pt-BR')}
-                  </>
-                )}
-              </span>
-
-              <button
-                type="button"
-                onClick={() => setLeadSelecionado(null)}
-                className="rounded-xl border border-white/10 bg-white/5 px-4 py-2 text-xs font-medium text-white transition-all hover:border-white/20 hover:bg-white/10"
-              >
-                Concluir Visualização
-              </button>
-            </div>
-          </section>
-        </DetailOverlay>
+            <footer className="lead-detail-footer">
+              <p className="text-xs text-slate-400">
+                {formatarCategoria(leadSelecionado.categoria)}
+                {leadSelecionado.created_at && ` · ${new Date(leadSelecionado.created_at).toLocaleString('pt-BR')}`}
+              </p>
+              <button type="button" className="dashboard-control" onClick={fecharDetalhes}>Concluir visualização</button>
+            </footer>
+          </article>
+        </dialog>
       )}
     </>
   )
