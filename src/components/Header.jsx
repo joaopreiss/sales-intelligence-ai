@@ -3,18 +3,20 @@ import {
   Search,
   Bell,
   Sparkles,
-  Command,
+  Menu,
   CheckCircle2,
   AlertCircle,
   Flame,
-  User,
   Shield,
-  Mail,
   Building,
   Check,
 } from 'lucide-react'
+import { useLocation } from 'react-router-dom'
+import { navigation } from './navigation'
 
-function Header({ leads = [], onOpenSearch }) {
+function Header({ leads = [], onOpenSearch, onOpenNavigation }) {
+  const { pathname } = useLocation()
+  const section = navigation.find(({ path }) => path === pathname)?.label
   const [showNotifications, setShowNotifications] = useState(false)
   const [showProfile, setShowProfile] = useState(false)
   const [notificationsRead, setNotificationsRead] = useState(false)
@@ -46,7 +48,7 @@ function Header({ leads = [], onOpenSearch }) {
     {
       id: 'hot',
       icon: Flame,
-      iconColor: 'text-rose-400 bg-rose-500/10 border-rose-500/20',
+      iconColor: 'text-blue-400 bg-blue-500/10 border-blue-500/20',
       title: `${leadsQuentes.length} Lead(s) com alta propensão de fechamento`,
       time: 'Recente',
       desc: 'Classificados como "Muito Quente" pelo motor Gemini.',
@@ -70,23 +72,26 @@ function Header({ leads = [], onOpenSearch }) {
   ]
 
   return (
-    <header className="sticky top-0 z-20 flex h-16 items-center justify-between border-b border-white/[0.06] bg-[#080A0F]/80 backdrop-blur-xl px-8">
+    <header className="workspace-header" onKeyDown={(event) => { if (event.key === 'Escape') {
+      setShowNotifications(false)
+      setShowProfile(false)
+    } }}>
       {/* Left Area: Modern Command Search Bar */}
-      <div className="flex items-center">
+      <div className="flex min-w-0 items-center gap-2">
+        <button type="button" className="ui-control workspace-menu" aria-label="Abrir navegação" aria-haspopup="dialog" onClick={onOpenNavigation}><Menu size={19} /></button>
+        <span className="truncate text-sm font-medium">{section}</span>
+      </div>
+      <div className="flex shrink-0 items-center gap-2">
         <button
           type="button"
           onClick={onOpenSearch}
-          className="relative flex items-center"
+          className="ui-control workspace-search" aria-label="Buscar leads e páginas"
         >
-          <div className="flex h-9 w-72 items-center gap-2.5 rounded-xl border border-white/[0.07] bg-white/[0.03] px-3.5 text-xs text-slate-400 transition-all hover:border-white/15 hover:bg-white/[0.05]">
-            <Search size={14} className="text-slate-500" />
-            <span className="text-slate-400">Buscar leads, dados...</span>
-          </div>
+          <Search size={16} />
+          <span>Buscar</span>
+          <kbd>Ctrl K</kbd>
         </button>
-      </div>
 
-      {/* Right Controls: Notifications & User */}
-      <div className="flex items-center gap-4">
 
         {/* Notifications Dropdown Container */}
         <div className="relative" ref={notifRef}>
@@ -96,7 +101,8 @@ function Header({ leads = [], onOpenSearch }) {
               setShowNotifications(!showNotifications)
               setShowProfile(false)
             }}
-            className={`relative flex h-9 w-9 items-center justify-center rounded-xl border transition-all ${
+            aria-label="Notificações" aria-expanded={showNotifications}
+            className={`ui-control relative flex h-9 w-9 items-center justify-center rounded-xl border transition-all ${
               showNotifications
                 ? 'border-white/20 bg-white/10 text-white'
                 : 'border-white/[0.07] bg-white/[0.03] text-slate-400 hover:border-white/15 hover:bg-white/[0.06] hover:text-white'
@@ -104,17 +110,17 @@ function Header({ leads = [], onOpenSearch }) {
           >
             <Bell size={16} />
             {!notificationsRead && (
-              <span className="absolute top-2 right-2 h-1.5 w-1.5 rounded-full bg-rose-500 shadow-[0_0_6px_rgba(244,63,94,0.9)]" />
+              <span className="absolute top-2 right-2 h-1.5 w-1.5 rounded-full bg-blue-500" />
             )}
           </button>
 
           {showNotifications && (
-            <div className="absolute right-0 mt-2 w-80 sm:w-96 rounded-2xl border border-white/[0.08] bg-[#0E121B] shadow-2xl shadow-black ring-1 ring-white/10 p-4 z-50 animate-in fade-in duration-150">
+            <div className="workspace-popover right-0 mt-2 w-80 sm:w-96 rounded-2xl border border-white/[0.08] bg-[var(--blue-surface)] shadow-2xl shadow-black ring-1 ring-white/10 p-4 z-50 animate-in fade-in duration-150">
               <div className="flex items-center justify-between border-b border-white/[0.06] pb-3 mb-3">
                 <div className="flex items-center gap-2">
                   <h4 className="text-xs font-semibold text-white">Notificações</h4>
                   {!notificationsRead && (
-                    <span className="rounded-full bg-rose-500/20 px-1.5 py-0.2 text-[10px] font-bold text-rose-400">
+                    <span className="rounded-full bg-blue-500/20 px-1.5 py-0.2 text-[10px] font-bold text-blue-400">
                       3 novas
                     </span>
                   )}
@@ -122,7 +128,7 @@ function Header({ leads = [], onOpenSearch }) {
                 <button
                   type="button"
                   onClick={() => setNotificationsRead(true)}
-                  className="text-[11px] text-slate-400 hover:text-rose-400 transition-colors"
+                  className="text-[11px] text-slate-400 hover:text-blue-400 transition-colors"
                 >
                   Marcar como lidas
                 </button>
@@ -170,13 +176,14 @@ function Header({ leads = [], onOpenSearch }) {
               setShowProfile(!showProfile)
               setShowNotifications(false)
             }}
-            className={`flex items-center gap-3 rounded-xl border py-1 px-2.5 transition-all ${
+            aria-label="Perfil" aria-expanded={showProfile}
+            className={`ui-control flex items-center gap-3 rounded-xl border py-1 px-2.5 transition-all ${
               showProfile
                 ? 'border-white/20 bg-white/10 text-white'
                 : 'border-white/[0.06] bg-white/[0.02] hover:bg-white/[0.05]'
             }`}
           >
-            <div className="relative flex h-7 w-7 items-center justify-center rounded-lg bg-[#D80040] text-xs font-semibold text-rose-300 ring-1 ring-rose-500/30">
+            <div className="relative flex h-7 w-7 items-center justify-center rounded-lg bg-blue-950 text-xs font-semibold text-blue-300 ring-1 ring-blue-500/30">
               JP
             </div>
             <div className="text-left hidden sm:block">
@@ -190,9 +197,9 @@ function Header({ leads = [], onOpenSearch }) {
           </button>
 
           {showProfile && (
-            <div className="absolute right-0 mt-2 w-72 rounded-2xl border border-white/[0.08] bg-[#0E121B] shadow-2xl shadow-black ring-1 ring-white/10 p-4 z-50 animate-in fade-in duration-150">
+            <div className="workspace-popover right-0 mt-2 w-72 rounded-2xl border border-white/[0.08] bg-[var(--blue-surface)] shadow-2xl shadow-black ring-1 ring-white/10 p-4 z-50 animate-in fade-in duration-150">
               <div className="flex items-center gap-3 border-b border-white/[0.06] pb-3 mb-3">
-                <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-gradient-to-br from-rose-500 to-rose-700 text-sm font-bold text-white ring-1 ring-white/20 shadow-md">
+                <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-blue-700 text-sm font-bold text-white ring-1 ring-white/20 shadow-md">
                   JP
                 </div>
                 <div>
@@ -209,7 +216,7 @@ function Header({ leads = [], onOpenSearch }) {
               <div className="space-y-2 text-xs">
                 <div className="flex items-center justify-between rounded-xl border border-white/[0.04] bg-white/[0.02] p-2.5">
                   <span className="flex items-center gap-2 text-slate-400 text-[11px]">
-                    <Shield size={13} className="text-rose-400" />
+                    <Shield size={13} className="text-blue-400" />
                     Nível de Acesso
                   </span>
                   <span className="font-semibold text-slate-200 text-[11px]">
@@ -229,10 +236,10 @@ function Header({ leads = [], onOpenSearch }) {
 
                 <div className="flex items-center justify-between rounded-xl border border-white/[0.04] bg-white/[0.02] p-2.5">
                   <span className="flex items-center gap-2 text-slate-400 text-[11px]">
-                    <Sparkles size={13} className="text-purple-400" />
+                    <Sparkles size={13} className="text-cyan-400" />
                     Plano Ativo
                   </span>
-                  <span className="font-semibold text-rose-300 text-[11px]">
+                  <span className="font-semibold text-blue-300 text-[11px]">
                     Enterprise AI Tier
                   </span>
                 </div>

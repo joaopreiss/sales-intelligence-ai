@@ -1,326 +1,174 @@
-import {
-  ResponsiveContainer,
-  AreaChart,
-  Area,
-  XAxis,
-  YAxis,
-  CartesianGrid,
-  Tooltip,
-  BarChart,
-  Bar,
-  Cell,
-} from 'recharts'
+import { useState } from 'react'
+import { Area, AreaChart, Bar, BarChart, CartesianGrid, Cell, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
+import { CalendarDays, ChevronDown } from 'lucide-react'
 
-import {
-  TrendingUp,
-  Users,
-  Target,
-  Award,
-  Calendar,
-} from 'lucide-react'
+const classificacoes = [
+  { nome: 'Frio', chave: 'frio', fill: '#8091a9' },
+  { nome: 'Morno', chave: 'morno', fill: '#7db4fc' },
+  { nome: 'Quente', chave: 'quente', fill: '#3b82f6' },
+  { nome: 'Muito quente', chave: 'muito quente', fill: '#22d3ee' },
+]
 
-import StatCard from '../components/StatCard'
-
-function CustomChartTooltip({ active, payload, label }) {
-  if (active && payload && payload.length) {
-    return (
-      <div className="rounded-xl border border-white/10 bg-[#0c1017]/95 px-3 py-2 text-xs shadow-2xl backdrop-blur-xl">
-        <p className="font-semibold text-white">{label}</p>
-
-        <p className="mt-1 text-rose-400">
-          Quantidade:{' '}
-          <span className="font-bold tabular-nums">
-            {payload[0].value}
-          </span>{' '}
-          leads
-        </p>
-      </div>
-    )
-  }
-
-  return null
+const formatosDia = {
+  curto: new Intl.DateTimeFormat('pt-BR', { day: '2-digit', month: '2-digit' }),
+  longo: new Intl.DateTimeFormat('pt-BR', { dateStyle: 'long' }),
 }
 
-function PerformancePage({ leads = [], loading = false }) {
-  // Agrupa os leads por dia nos últimos 7 dias
-  const hoje = new Date()
-  hoje.setHours(0, 0, 0, 0)
+function agruparPorDia(leads, dias, hoje) {
+  const totais = new Map()
+  for (const { created_at } of leads) {
+    if (!created_at) continue
+    const data = new Date(created_at)
+    if (Number.isNaN(data.getTime())) continue
+    const chave = data.toDateString()
+    totais.set(chave, (totais.get(chave) ?? 0) + 1)
+  }
 
-  const dadosDiarios = Array.from({ length: 7 }, (_, index) => {
+  return Array.from({ length: dias }, (_, index) => {
     const data = new Date(hoje)
-    data.setDate(hoje.getDate() - (6 - index))
-
-    const quantidade = leads.filter((lead) => {
-      if (!lead.created_at) return false
-
-      const dataLead = new Date(lead.created_at)
-
-      return (
-        !Number.isNaN(dataLead.getTime()) &&
-        dataLead.toDateString() === data.toDateString()
-      )
-    }).length
-
+    data.setDate(hoje.getDate() - (dias - 1 - index))
     return {
-      dia: data.toLocaleDateString('pt-BR', {
-        day: '2-digit',
-        month: '2-digit',
-      }),
-      leads: quantidade,
+      dia: formatosDia.curto.format(data),
+      dataCompleta: formatosDia.longo.format(data),
+      leads: totais.get(data.toDateString()) ?? 0,
     }
   })
+}
 
-  // Indicadores
-  const totalLeads = leads.length
-
-  const leadsComScore = leads.filter(
-    (lead) => typeof lead.lead_score === 'number'
+function ChartTooltip({ active, payload, label }) {
+  if (!active || !payload?.length) return null
+  const [item] = payload
+  return (
+    <div className="dashboard-panel px-3 py-2 text-sm shadow-lg">
+      <p className="font-medium">{item.payload.dataCompleta ?? label}</p>
+      <p className="text-slate-300"><span className="tabular-nums text-cyan-200">{item.value}</span> {item.value === 1 ? 'lead' : 'leads'}</p>
+    </div>
   )
+}
 
-  const scoreMedio =
-    leadsComScore.length > 0
-      ? Math.round(
-          leadsComScore.reduce(
-            (total, lead) => total + lead.lead_score,
-            0
-          ) / leadsComScore.length
-        )
-      : 0
+function ChartStatus({ children }) {
+  return <p role="status" className="grid min-h-48 place-items-center text-sm text-slate-400">{children}</p>
+}
 
-  const leadsQuentes = leads.filter((lead) =>
-    ['quente', 'muito quente'].includes(
-      lead.classificacao_lead?.toLowerCase()
-    )
-  ).length
+export default function PerformancePage({ leads = [], loading = false }) {
+  const [dias, setDias] = useState(7)
+  const [hoje] = useState(() => new Date())
+  const dadosDiarios = agruparPorDia(leads, dias, hoje)
+  const totalPeriodo = dadosDiarios.reduce((soma, dia) => soma + dia.leads, 0)
 
-  const percentualQuentes =
-    totalLeads > 0
-      ? Math.round((leadsQuentes / totalLeads) * 100)
-      : 0
+  const totalLeads = leads.length
+  const leadsComScore = leads.filter((lead) => typeof lead.lead_score === 'number')
+  const scoreMedio = leadsComScore.length
+    ? Math.round(leadsComScore.reduce((soma, lead) => soma + lead.lead_score, 0) / leadsComScore.length)
+    : 0
+  const dadosClassificacao = classificacoes.map(({ nome, chave, fill }) => ({
+    classificacao: nome,
+    quantidade: leads.filter((lead) => lead.classificacao_lead?.toLowerCase() === chave).length,
+    fill,
+  }))
+  const leadsQuentes = dadosClassificacao[2].quantidade + dadosClassificacao[3].quantidade
+  const percentualQuentes = totalLeads ? Math.round(leadsQuentes / totalLeads * 100) : 0
 
-  // Distribuição por temperatura
-  const classificacoes = [
-    { nome: 'Frio', chave: 'frio', fill: '#475569' },
-    { nome: 'Morno', chave: 'morno', fill: '#f59e0b' },
-    { nome: 'Quente', chave: 'quente', fill: '#fb923c' },
-    { nome: 'Muito quente', chave: 'muito quente', fill: '#f43f5e' },
+  const metricas = [
+    ['Total de leads', totalLeads],
+    ['Score médio', scoreMedio],
+    ['Quentes e muito quentes', `${leadsQuentes} (${percentualQuentes}%)`],
+    ['Leads com score', leadsComScore.length],
   ]
 
-  const dadosClassificacao = classificacoes.map((item) => ({
-    classificacao: item.nome,
-    quantidade: leads.filter(
-      (lead) =>
-        lead.classificacao_lead?.toLowerCase() === item.chave
-    ).length,
-    fill: item.fill,
-  }))
-
   return (
-    <div className="mx-auto max-w-[1600px] space-y-8 p-8">
-      {/* Header */}
-      <div className="flex flex-col gap-5 border-b border-white/[0.05] pb-7 sm:flex-row sm:items-center sm:justify-between">
-        <div>
-          <div className="flex flex-wrap items-center gap-3">
-            <h1 className="text-3xl font-extrabold tracking-tight text-white">
-              Desempenho
-            </h1>
+    <div className="mx-auto max-w-[1440px] space-y-6 p-4 sm:p-6 lg:p-8">
+      <header>
+        <h1 className="text-[28px] font-semibold leading-tight">Desempenho comercial</h1>
+        <p className="mt-2 text-sm text-slate-400">Acompanhe a entrada de leads e a distribuição por classificação na base.</p>
+      </header>
 
-            <span className="inline-flex items-center gap-1.5 rounded-full border border-rose-500/30 bg-rose-500/10 px-3 py-1 text-[11px] font-semibold text-rose-400">
-              <TrendingUp size={12} />
-              Analytics
-            </span>
-          </div>
-
-          <p className="mt-2 text-xs text-slate-400">
-            Analise métricas e tendências da operação.
-          </p>
-        </div>
-
-        <div className="flex h-11 items-center gap-2 rounded-xl border border-white/[0.07] bg-[#0d1016] px-4 text-sm text-slate-300">
-          <Calendar size={15} className="text-rose-400" />
-          <span>Últimos 7 dias</span>
-        </div>
-      </div>
-
-      {/* KPI Cards - Componente compartilhado */}
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <StatCard
-          title="Volume de Leads"
-          value={loading ? '...' : totalLeads}
-          description="Total de leads captados"
-          icon={Users}
-          comparisonLabel={null}
-        />
-
-        <StatCard
-          title="Score Médio Preditivo"
-          value={loading ? '...' : scoreMedio}
-          description="Qualificação ponderada por IA"
-          icon={Target}
-          aiTag="Análise Inteligente"
-          comparisonLabel={null}
-        />
-
-        <StatCard
-          title="Leads com Alta Urgência"
-          value={loading ? '...' : `${percentualQuentes}%`}
-          description={`${leadsQuentes} leads no topo do funil`}
-          icon={TrendingUp}
-          highlight={true}
-          comparisonLabel={null}
-        />
-
-        <StatCard
-          title="Scores Preditivos"
-          value={loading ? '...' : leadsComScore.length}
-          description="Leads com análise completa de IA"
-          icon={Award}
-          comparisonLabel={null}
-        />
-      </div>
-
-      {/* Gráficos */}
-      <div className="grid grid-cols-1 gap-6 xl:grid-cols-2">
-        {/* Fluxo Contínuo de Entrada */}
-        <section className="rounded-2xl border border-white/[0.07] bg-gradient-to-b from-[#10141e]/90 to-[#0A0D14]/90 p-6 backdrop-blur-xl">
-          <div className="mb-6 flex items-center justify-between">
-            <div>
-              <h3 className="text-sm font-semibold tracking-tight text-white">
-                Fluxo Contínuo de Entrada
-              </h3>
-
-              <p className="mt-1 text-xs text-slate-400">
-                Volume de novos contatos registrados nos últimos 7 dias.
-              </p>
+      <section aria-labelledby="performance-base">
+        <h2 id="performance-base" className="mb-2 text-sm font-medium text-slate-300">Indicadores da base completa</h2>
+        <dl className="dashboard-panel leads-summary" aria-busy={loading}>
+          {metricas.map(([label, valor]) => (
+            <div key={label}>
+              <dt>{label}</dt>
+              <dd>{loading ? '…' : valor}</dd>
             </div>
+          ))}
+        </dl>
+      </section>
+
+      <div className="performance-charts">
+        <section className="dashboard-panel min-w-0 p-4 sm:p-5" aria-labelledby="performance-entrada">
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <div>
+              <h2 id="performance-entrada" className="text-base font-semibold">Entrada de leads</h2>
+              <p className="mt-1 text-sm text-slate-400">Novos leads por dia de cadastro</p>
+            </div>
+            <label className="dashboard-control">
+              <CalendarDays size={16} aria-hidden="true" />
+              <select aria-label="Período do gráfico de entrada" value={dias} onChange={(event) => setDias(Number(event.target.value))}>
+                <option value={7}>Últimos 7 dias</option>
+                <option value={14}>Últimos 14 dias</option>
+                <option value={30}>Últimos 30 dias</option>
+              </select>
+            </label>
+          </div>
+          <div className="my-4 flex flex-wrap items-baseline gap-x-2 gap-y-1">
+            <strong className="text-3xl font-semibold tabular-nums">{loading ? '…' : totalPeriodo}</strong>
+            <span className="text-sm text-slate-400">no período · {dadosDiarios[0].dia} a {dadosDiarios.at(-1).dia}</span>
           </div>
 
-          <div className="h-72">
-            <ResponsiveContainer width="100%" height="100%">
-              <AreaChart
-                data={dadosDiarios}
-                margin={{ top: 10, right: 10, left: -20, bottom: 0 }}
-              >
-                <defs>
-                  <linearGradient
-                    id="roseGradient"
-                    x1="0"
-                    y1="0"
-                    x2="0"
-                    y2="1"
-                  >
-                    <stop
-                      offset="5%"
-                      stopColor="#f43f5e"
-                      stopOpacity={0.35}
-                    />
-
-                    <stop
-                      offset="95%"
-                      stopColor="#f43f5e"
-                      stopOpacity={0}
-                    />
-                  </linearGradient>
-                </defs>
-
-                <CartesianGrid
-                  strokeDasharray="3 3"
-                  stroke="rgba(255, 255, 255, 0.05)"
-                  vertical={false}
-                />
-
-                <XAxis
-                  dataKey="dia"
-                  stroke="#64748b"
-                  fontSize={11}
-                  tickLine={false}
-                  axisLine={false}
-                />
-
-                <YAxis
-                  stroke="#64748b"
-                  fontSize={11}
-                  allowDecimals={false}
-                  tickLine={false}
-                  axisLine={false}
-                />
-
-                <Tooltip content={<CustomChartTooltip />} />
-
-                <Area
-                  type="monotone"
-                  dataKey="leads"
-                  stroke="#f43f5e"
-                  fill="url(#roseGradient)"
-                  strokeWidth={2.5}
-                />
-              </AreaChart>
-            </ResponsiveContainer>
-          </div>
+          {loading ? <ChartStatus>Carregando entradas…</ChartStatus> : <>
+            <div className="performance-chart">
+              <ResponsiveContainer width="100%" height="100%">
+                <AreaChart data={dadosDiarios} margin={{ top: 12, right: 12, left: 0, bottom: 4 }}>
+                  <CartesianGrid stroke="#263449" vertical={false} />
+                  <XAxis dataKey="dia" stroke="#94a3b8" fontSize={11} tickLine={false} axisLine={false} minTickGap={24} tickMargin={8} />
+                  <YAxis width={26} stroke="#94a3b8" fontSize={11} allowDecimals={false} tickLine={false} axisLine={false} domain={[0, (max) => Math.max(2, max)]} />
+                  <Tooltip content={<ChartTooltip />} />
+                  <Area type="linear" dataKey="leads" name="Leads" stroke="#60a5fa" fill="#3b82f6" fillOpacity={0.18} strokeWidth={2} isAnimationActive={false} activeDot={{ r: 5 }} />
+                </AreaChart>
+              </ResponsiveContainer>
+            </div>
+            {!totalPeriodo && <p className="mb-2 text-sm text-slate-400">Nenhum lead cadastrado neste período.</p>}
+            <details className="performance-data">
+              <summary><ChevronDown size={15} aria-hidden="true" /> Ver dados por dia</summary>
+              <table className="mt-2 w-full text-left text-sm tabular-nums">
+                <thead><tr><th scope="col">Data de cadastro</th><th scope="col" className="text-right">Leads</th></tr></thead>
+                <tbody>{dadosDiarios.map(({ dia, dataCompleta, leads: quantidade }) => (
+                  <tr key={dia}><td>{dataCompleta}</td><td className="text-right">{quantidade}</td></tr>
+                ))}</tbody>
+              </table>
+            </details>
+          </>}
         </section>
 
-        {/* Estágios de Qualificação */}
-        <section className="rounded-2xl border border-white/[0.07] bg-gradient-to-b from-[#10141e]/90 to-[#0A0D14]/90 p-6 backdrop-blur-xl">
-          <div className="mb-6 flex items-center justify-between">
-            <div>
-              <h3 className="text-sm font-semibold tracking-tight text-white">
-                Estágios de Qualificação
-              </h3>
-
-              <p className="mt-1 text-xs text-slate-400">
-                Segmentação pelo algoritmo de pontuação.
-              </p>
+        <section className="dashboard-panel min-w-0 p-4 sm:p-5" aria-labelledby="performance-classificacao">
+          <h2 id="performance-classificacao" className="text-base font-semibold">Classificação dos leads</h2>
+          <p className="mt-1 text-sm text-slate-400">Base completa · volume por temperatura</p>
+          {loading || !totalLeads ? <ChartStatus>{loading ? 'Carregando classificações…' : 'Nenhum lead na base.'}</ChartStatus> : <>
+            <div className="performance-distribution">
+              <ResponsiveContainer width="100%" height="100%">
+                <BarChart layout="vertical" data={dadosClassificacao} margin={{ top: 4, right: 12, left: 0, bottom: 4 }}>
+                  <CartesianGrid stroke="#263449" horizontal={false} />
+                  <XAxis type="number" stroke="#94a3b8" fontSize={11} allowDecimals={false} tickLine={false} axisLine={false} domain={[0, (max) => Math.max(2, max)]} />
+                  <YAxis type="category" dataKey="classificacao" stroke="#94a3b8" fontSize={11} width={82} tickLine={false} axisLine={false} />
+                  <Tooltip content={<ChartTooltip />} cursor={{ fill: '#1e293b' }} />
+                  <Bar dataKey="quantidade" name="Leads" radius={[0, 4, 4, 0]} maxBarSize={22} isAnimationActive={false}>
+                    {dadosClassificacao.map(({ classificacao, fill }) => <Cell key={classificacao} fill={fill} />)}
+                  </Bar>
+                </BarChart>
+              </ResponsiveContainer>
             </div>
-          </div>
-
-          <div className="h-72">
-            <ResponsiveContainer width="100%" height="100%">
-              <BarChart
-                data={dadosClassificacao}
-                margin={{ top: 10, right: 10, left: -20, bottom: 0 }}
-              >
-                <CartesianGrid
-                  strokeDasharray="3 3"
-                  stroke="rgba(255, 255, 255, 0.05)"
-                  vertical={false}
-                />
-
-                <XAxis
-                  dataKey="classificacao"
-                  stroke="#64748b"
-                  fontSize={11}
-                  tickLine={false}
-                  axisLine={false}
-                />
-
-                <YAxis
-                  stroke="#64748b"
-                  fontSize={11}
-                  allowDecimals={false}
-                  tickLine={false}
-                  axisLine={false}
-                />
-
-                <Tooltip
-                  content={<CustomChartTooltip />}
-                  cursor={{ fill: 'rgba(255, 255, 255, 0.03)' }}
-                />
-
-                <Bar dataKey="quantidade" radius={[8, 8, 2, 2]}>
-                  {dadosClassificacao.map((entry, index) => (
-                    <Cell
-                      key={`cell-${index}`}
-                      fill={entry.fill}
-                    />
-                  ))}
-                </Bar>
-              </BarChart>
-            </ResponsiveContainer>
-          </div>
+            <dl className="performance-legend">
+              {dadosClassificacao.map(({ classificacao, quantidade, fill }) => (
+                <div key={classificacao}>
+                  <dt><span aria-hidden="true" style={{ backgroundColor: fill }} />{classificacao}</dt>
+                  <dd>{quantidade}</dd>
+                </div>
+              ))}
+            </dl>
+          </>}
         </section>
       </div>
     </div>
   )
 }
-
-export default PerformancePage

@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Routes, Route } from 'react-router-dom'
 
 import Sidebar from './components/Sidebar'
@@ -15,6 +15,11 @@ import OpportunitiesPage from './pages/OpportunitiesPage'
 import { supabase } from './lib/supabase'
 
 function App() {
+  const navigationDialog = useRef(null)
+  const [compact, setCompact] = useState(false)
+  const closeNavigation = () => navigationDialog.current?.close()
+  const openSettings = () => setIsSettingsOpen(true)
+
   const [leads, setLeads] = useState([])
   const [loading, setLoading] = useState(true)
 
@@ -28,6 +33,7 @@ function App() {
   // Atalho de teclado global para o Command Palette (Ctrl+K ou Cmd+K)
   useEffect(() => {
     const handleKeyDown = (event) => {
+      if (event.key === 'Escape') setIsSearchOpen(false)
       if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'k') {
         event.preventDefault()
         setIsSearchOpen((prev) => !prev)
@@ -109,74 +115,83 @@ function App() {
   }, [])
 
   return (
-    <div className="flex min-h-screen bg-[#080A0F] text-slate-100 selection:bg-rose-500/30 selection:text-white">
-      <Sidebar onOpenSettings={() => setIsSettingsOpen(true)} />
+    <div className="workspace">
+      <div className="workspace-desktop">
+        <Sidebar onOpenSettings={openSettings} compact={compact} onToggle={() => setCompact(!compact)} />
+      </div>
+      <dialog ref={navigationDialog} className="workspace-dialog" aria-label="Navegação" onClick={(event) => {
+        if (event.target === event.currentTarget) closeNavigation()
+      }}>
+        <Sidebar onOpenSettings={openSettings} onClose={closeNavigation} />
+      </dialog>
 
       <main className="min-w-0 flex-1">
-        <Header leads={leads} onOpenSearch={() => setIsSearchOpen(true)} />
+        <Header onOpenNavigation={() => navigationDialog.current?.showModal()} leads={leads} onOpenSearch={() => setIsSearchOpen(true)} />
 
-        <Routes>
-          <Route
-            path="/"
-            element={
-              <DashboardPage
-                leads={leads}
-                loading={loading}
-              />
-            }
-          />
+        <div className="workspace-content">
+          <Routes>
+            <Route
+              path="/"
+              element={
+                <DashboardPage
+                  leads={leads}
+                  loading={loading}
+                />
+              }
+            />
 
-          <Route
-            path="/leads"
-            element={
-              <LeadsPage
-                leads={leads}
-                loading={loading}
-              />
-            }
-          />
+            <Route
+              path="/leads"
+              element={
+                <LeadsPage
+                  leads={leads}
+                  loading={loading}
+                />
+              }
+            />
 
-          <Route
-            path="/inteligencia"
-            element={
-              <IntelligencePage
-                leads={leads}
-                loading={loading}
-                insights={insights}
-                loadingInsights={loadingInsights}
-              />
-            }
-          />
+            <Route
+              path="/inteligencia"
+              element={
+                <IntelligencePage
+                  leads={leads}
+                  loading={loading}
+                  insights={insights}
+                  loadingInsights={loadingInsights}
+                />
+              }
+            />
 
-          <Route
-            path="/desempenho"
-            element={
-              <PerformancePage
-                leads={leads}
-                loading={loading}
-              />
-            }
-          />
+            <Route
+              path="/desempenho"
+              element={
+                <PerformancePage
+                  leads={leads}
+                  loading={loading}
+                />
+              }
+            />
 
-          <Route
-            path="/oportunidades"
-            element={
-              <OpportunitiesPage
-                leads={leads}
-                loading={loading}
-              />
-            }
-          />
+            <Route
+              path="/oportunidades"
+              element={
+                <OpportunitiesPage
+                  leads={leads}
+                  loading={loading}
+                />
+              }
+            />
 
-          <Route
-            path="*"
-            element={
-              <div className="p-8 text-white">
-                Página não encontrada.
-              </div>
-            }
-          />
-        </Routes>
+            <Route
+              path="*"
+              element={
+                <div className="p-8 text-white">
+                  Página não encontrada.
+                </div>
+              }
+            />
+          </Routes>
+        </div>
       </main>
 
       {/* Global Command Palette & Settings Modals */}

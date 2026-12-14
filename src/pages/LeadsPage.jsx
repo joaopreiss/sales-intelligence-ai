@@ -1,16 +1,8 @@
 import { useState, useMemo } from 'react'
-import {
-  Users,
-  Flame,
-  Headset,
-  Target,
-  Search,
-  X,
-  AlertCircle,
-  Check,
-} from 'lucide-react'
+import { ChevronLeft, ChevronRight, Search, X } from 'lucide-react'
 import LeadsTable from '../components/LeadsTable'
-import StatCard from '../components/StatCard'
+
+const pageSize = 10
 
 // Função auxiliar para normalizar strings (remove acentos, espaços extras e põe em minúsculas)
 function normalizarTexto(texto) {
@@ -45,6 +37,7 @@ function extrairTemperaturaPadronizada(tempBruta) {
 
 function LeadsPage({ leads = [], loading = false }) {
   // Filtros avançados na página de leads
+  const [pagina, setPagina] = useState(1)
   const [busca, setBusca] = useState('')
   const [categoria, setCategoria] = useState('todas')
   const [temperatura, setTemperatura] = useState('todas')
@@ -182,6 +175,7 @@ function LeadsPage({ leads = [], loading = false }) {
     apenasHumano
 
   const limparFiltros = () => {
+    setPagina(1)
     setBusca('')
     setCategoria('todas')
     setTemperatura('todas')
@@ -189,229 +183,107 @@ function LeadsPage({ leads = [], loading = false }) {
     setApenasHumano(false)
   }
 
+
+  const totalPaginas = Math.max(1, Math.ceil(leadsFiltrados.length / pageSize))
+  const paginaAtual = Math.min(pagina, totalPaginas)
+  const inicio = (paginaAtual - 1) * pageSize
+  const leadsDaPagina = leadsFiltrados.slice(inicio, inicio + pageSize)
+  const atualizarRecorte = (setter, value) => {
+    setter(value)
+    setPagina(1)
+  }
+
   return (
-    <div className="p-6 md:p-8 max-w-[1600px] mx-auto space-y-7">
-      {/* Header Principal da Página */}
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between border-b border-white/[0.05] pb-6">
-        <div>
-          <div className="flex items-center gap-3">
-            <h1 className="text-2xl font-extrabold tracking-tight text-white sm:text-3xl">
-              Gestão de Leads
-            </h1>
-            <div className="flex items-center gap-1.5 rounded-full border border-white/10 bg-white/5 px-2.5 py-0.5 text-[11px] font-mono font-medium text-slate-300">
-              {loading ? '...' : `${totalLeads} contatos`}
-            </div>
+    <div className="mx-auto max-w-[1440px] space-y-6 p-4 sm:p-6 lg:p-8">
+      <header>
+        <h1 className="text-[28px] font-semibold leading-tight">Gestão de leads</h1>
+        <p className="mt-2 text-sm text-slate-400">Encontre contatos, compare scores e identifique quem precisa de atendimento.</p>
+      </header>
+
+      <dl className="dashboard-panel leads-summary" aria-label="Indicadores da base completa" aria-busy={loading}>
+        {[
+          ['Total da base', totalLeads],
+          ['Score médio', scoreMedio],
+          ['Quentes e muito quentes', leadsQuentes],
+          ['Requerem atendimento', precisamHumano],
+        ].map(([label, value]) => (
+          <div key={label}>
+            <dt>{label}</dt>
+            <dd>{loading ? '…' : value}</dd>
           </div>
-          <p className="mt-1.5 text-xs text-slate-400 max-w-2xl leading-relaxed">
-            Painel operacional para monitoramento, triagem e inspeção detalhada de cada oportunidade capturada.
-          </p>
-        </div>
+        ))}
+      </dl>
 
-        {/* Status de Sincronização */}
-        <div className="flex items-center gap-2 rounded-xl border border-white/[0.08] bg-white/[0.02] px-3.5 py-2 text-xs text-slate-300 self-start sm:self-auto">
-          <span className="relative flex h-2 w-2">
-            <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-400 opacity-75" />
-            <span className="relative inline-flex h-2 w-2 rounded-full bg-emerald-500" />
-          </span>
-          <span className="font-medium text-slate-200">Sincronização em Tempo Real</span>
-        </div>
-      </div>
-
-      {/* KPI Cards Estratégicos da Base de Leads */}
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <StatCard
-          title="Total Registrados"
-          value={loading ? '...' : totalLeads}
-          description="Total de leads captados"
-          icon={Users}
-          comparisonLabel="Base Ativa"
-        />
-
-        <StatCard
-          title="Score Médio Preditivo"
-          value={loading ? '...' : scoreMedio}
-          description="Pontuação ponderada pela IA"
-          icon={Target}
-          trend="+4.2 pts"
-          trendPositive={true}
-          aiTag="Análise Inteligente"
-          comparisonLabel="Escala 0-100"
-        />
-
-        <StatCard
-          title="Alta Propensão"
-          value={loading ? '...' : leadsQuentes}
-          description={`${totalLeads > 0 ? Math.round((leadsQuentes / totalLeads) * 100) : 0}% da base com intenção alta`}
-          icon={Flame}
-          trend="Prioritários"
-          trendPositive={true}
-          highlight={true}
-          comparisonLabel="Prontos para contato"
-        />
-
-        <StatCard
-          title="Intervenção Humana Requerida"
-          value={loading ? '...' : precisamHumano}
-          description="Demandam suporte consultor"
-          icon={Headset}
-          trend={precisamHumano > 0 ? 'Fila Pendente' : 'Sem fila'}
-          trendPositive={precisamHumano === 0}
-          comparisonLabel={precisamHumano > 0 ? 'Escalação manual' : '100% autônomo'}
-        />
-      </div>
-
-      {/* Barra de Filtros Operacionais & Ordenação */}
-      <div className="rounded-2xl border border-white/[0.08] bg-gradient-to-b from-[#111622]/90 via-[#0e131d]/95 to-[#090c12] p-4 shadow-xl backdrop-blur-xl space-y-3">
-        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
-          {/* Campo de Busca Rápida */}
-          <div className="relative flex-1 max-w-md">
-            <Search
-              size={15}
-              className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-500 pointer-events-none"
-            />
-            <input
-              type="text"
-              value={busca}
-              onChange={(e) => setBusca(e.target.value)}
-              placeholder="Buscar por #ID, dor do lead, necessidade, categoria ou prioridade..."
-              className="h-10 w-full rounded-xl border border-white/[0.08] bg-white/[0.02] pl-10 pr-9 text-xs text-slate-200 placeholder:text-slate-500 focus:outline-none focus:border-rose-500/40 focus:ring-1 focus:ring-rose-500/30 transition-all"
-            />
-            {busca && (
-              <button
-                type="button"
-                onClick={() => setBusca('')}
-                className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-white"
-              >
-                <X size={13} />
-              </button>
-            )}
+      <section className="dashboard-panel overflow-hidden" aria-label="Base de leads">
+        <div className="leads-toolbar">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h2 className="text-base font-semibold">Base de leads</h2>
+            <p className="text-sm text-slate-400" role="status">{loading ? 'Carregando leads' : `${leadsFiltrados.length} de ${totalLeads} leads`}</p>
           </div>
 
-          {/* Filtros em Linha */}
-          <div className="flex flex-wrap items-center gap-2.5">
-            {/* Categoria */}
-            <div className="relative">
-              <select
-                value={categoria}
-                onChange={(e) => setCategoria(e.target.value)}
-                className="h-10 rounded-xl border border-white/[0.08] bg-[#0c1017] px-3.5 text-xs font-medium text-slate-300 focus:outline-none focus:border-rose-500/40 cursor-pointer hover:border-white/20 transition-all"
-              >
-                <option value="todas">Todas as categorias</option>
-                {categoriasDisponiveis.map((cat) => (
-                  <option key={cat.chave} value={cat.chave}>
-                    {cat.label}
-                  </option>
-                ))}
+          <div className="leads-search-row">
+            <label className="dashboard-control min-w-0">
+              <Search size={16} aria-hidden="true" />
+              <input type="search" aria-label="Buscar leads" placeholder="Buscar por ID, categoria ou necessidade" value={busca} onChange={(event) => atualizarRecorte(setBusca, event.target.value)} />
+            </label>
+            <label className="leads-field">
+              Ordenar por
+              <select className="dashboard-control" value={ordenacao} onChange={(event) => atualizarRecorte(setOrdenacao, event.target.value)}>
+                <option value="recentes">Mais recentes</option>
+                <option value="score_desc">Maior score</option>
+                <option value="score_asc">Menor score</option>
               </select>
-            </div>
+            </label>
+          </div>
 
-            {/* Temperatura */}
-            <div className="relative">
-              <select
-                value={temperatura}
-                onChange={(e) => setTemperatura(e.target.value)}
-                className="h-10 rounded-xl border border-white/[0.08] bg-[#0c1017] px-3.5 text-xs font-medium text-slate-300 focus:outline-none focus:border-rose-500/40 cursor-pointer hover:border-white/20 transition-all"
-              >
-                <option value="todas">Todas as temperaturas</option>
+          <div className="leads-filters">
+            <label className="leads-field">
+              Categoria
+              <select aria-label="Categoria" className="dashboard-control" value={categoria} onChange={(event) => atualizarRecorte(setCategoria, event.target.value)}>
+                <option value="todas">Todas</option>
+                {categoriasDisponiveis.map(({ chave, label }) => <option key={chave} value={chave}>{label}</option>)}
+              </select>
+            </label>
+            <label className="leads-field">
+              Classificação
+              <select aria-label="Classificação" className="dashboard-control" value={temperatura} onChange={(event) => atualizarRecorte(setTemperatura, event.target.value)}>
+                <option value="todas">Todas</option>
                 <option value="muito quente">Muito quente</option>
                 <option value="quente">Quente</option>
                 <option value="morno">Morno</option>
                 <option value="frio">Frio</option>
               </select>
-            </div>
-
-            {/* Prioridade */}
-            <div className="relative">
-              <select
-                value={prioridade}
-                onChange={(e) => setPrioridade(e.target.value)}
-                className="h-10 rounded-xl border border-white/[0.08] bg-[#0c1017] px-3.5 text-xs font-medium text-slate-300 focus:outline-none focus:border-rose-500/40 cursor-pointer hover:border-white/20 transition-all"
-              >
-                <option value="todas">Todas as prioridades</option>
-                <option value="alta">
-                  Alta prioridade {contagemPrioridades.alta > 0 ? `(${contagemPrioridades.alta})` : ''}
-                </option>
-                <option value="media">
-                  Média prioridade {contagemPrioridades.media > 0 ? `(${contagemPrioridades.media})` : ''}
-                </option>
-                <option value="baixa">
-                  Baixa prioridade {contagemPrioridades.baixa > 0 ? `(${contagemPrioridades.baixa})` : ''}
-                </option>
+            </label>
+            <label className="leads-field">
+              Prioridade
+              <select aria-label="Prioridade" className="dashboard-control" value={prioridade} onChange={(event) => atualizarRecorte(setPrioridade, event.target.value)}>
+                <option value="todas">Todas</option>
+                <option value="alta">Alta ({contagemPrioridades.alta})</option>
+                <option value="media">Média ({contagemPrioridades.media})</option>
+                <option value="baixa">Baixa ({contagemPrioridades.baixa})</option>
               </select>
-            </div>
-
-            {/* Toggle de Humano */}
-            <button
-              type="button"
-              onClick={() => setApenasHumano(!apenasHumano)}
-              className={`h-10 flex items-center gap-2 rounded-xl border px-3.5 text-xs font-medium transition-all ${
-                apenasHumano
-                  ? 'border-amber-500/50 bg-amber-500/15 text-amber-200 ring-1 ring-amber-500/30'
-                  : 'border-white/[0.08] bg-white/[0.02] text-slate-300 hover:border-white/20 hover:text-white'
-              }`}
-            >
-              <AlertCircle
-                size={14}
-                className={apenasHumano ? 'text-amber-400' : 'text-slate-400'}
-              />
-              <span>Requer Humano</span>
-              {apenasHumano && (
-                <Check size={12} className="text-amber-400 ml-0.5" />
-              )}
-            </button>
-
-            {/* Ordenação */}
-            <div className="relative">
-              <select
-                value={ordenacao}
-                onChange={(e) => setOrdenacao(e.target.value)}
-                className="h-10 rounded-xl border border-white/[0.08] bg-[#0c1017] px-3.5 text-xs font-medium text-slate-300 focus:outline-none focus:border-rose-500/40 cursor-pointer hover:border-white/20 transition-all"
-              >
-                <option value="recentes">Mais recentes primeiro</option>
-                <option value="score_desc">Maior score preditivo</option>
-                <option value="score_asc">Menor score preditivo</option>
-              </select>
-            </div>
-
-            {/* Botão de Limpar */}
-            {temFiltroAtivo && (
-              <button
-                type="button"
-                onClick={limparFiltros}
-                className="h-10 flex items-center gap-1.5 rounded-xl border border-rose-500/30 bg-rose-500/10 px-3 text-xs font-medium text-rose-300 hover:bg-rose-500/20 transition-all"
-              >
-                <X size={13} />
-                <span>Limpar</span>
-              </button>
-            )}
+            </label>
+            <label className="dashboard-control leads-human">
+              <input type="checkbox" checked={apenasHumano} onChange={(event) => atualizarRecorte(setApenasHumano, event.target.checked)} />
+              Requer atendimento humano
+            </label>
+            {temFiltroAtivo && <button className="ui-control self-end" type="button" onClick={limparFiltros}><X size={14} /> Limpar filtros</button>}
           </div>
         </div>
 
-        {/* Resumo de Resultados Filtrados */}
-        {temFiltroAtivo && (
-          <div className="pt-2 border-t border-white/[0.04] flex items-center justify-between text-xs text-slate-400">
-            <span>
-              Exibindo <strong className="text-white font-semibold">{leadsFiltrados.length}</strong> de{' '}
-              <strong className="text-white font-semibold">{totalLeads}</strong> leads cadastrados.
-            </span>
-            <span className="text-[11px] text-slate-500 font-mono">
-              Filtro ativo:{' '}
-              {prioridade !== 'todas' && `Prioridade ${prioridade}`}
-              {categoria !== 'todas' && ` · ${categoria}`}
-              {temperatura !== 'todas' && ` · ${temperatura}`}
-              {apenasHumano && ' · Requer Humano'}
-            </span>
-          </div>
-        )}
-      </div>
+        <LeadsTable leads={leadsDaPagina} loading={loading} hideInternalSearch workspaceView />
 
-      {/* Tabela de Leads Enriquecida */}
-      <LeadsTable
-        leads={leadsFiltrados}
-        loading={loading}
-        title="Base de Leads"
-        subtitle="Listagem consolidada com ordenação e filtros operacionais aplicados."
-      />
+        {!loading && leadsFiltrados.length > 0 && (
+          <nav className="leads-pagination" aria-label="Paginação de leads">
+            <span>{inicio + 1}–{inicio + leadsDaPagina.length} de {leadsFiltrados.length}</span>
+            <div className="flex items-center gap-2">
+              <button type="button" className="dashboard-control" aria-label="Página anterior" disabled={paginaAtual === 1} onClick={() => setPagina(paginaAtual - 1)}><ChevronLeft size={16} /></button>
+              <span>Página {paginaAtual} de {totalPaginas}</span>
+              <button type="button" className="dashboard-control" aria-label="Próxima página" disabled={paginaAtual === totalPaginas} onClick={() => setPagina(paginaAtual + 1)}><ChevronRight size={16} /></button>
+            </div>
+          </nav>
+        )}
+      </section>
     </div>
   )
 }

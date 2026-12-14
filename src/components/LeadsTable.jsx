@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import {
   X,
   Eye,
@@ -21,9 +21,22 @@ function LeadsTable({
   title = 'Leads Recentes',
   subtitle = 'Pipeline enriquecido em tempo real com qualificação e scoring preditivo de IA.',
   hideInternalSearch = false,
+  panelClassName = '',
+  workspaceView = false,
+  opportunityView = false,
+  emptyMessage = '',
 }) {
   const [leadSelecionado, setLeadSelecionado] = useState(null)
   const [buscaTabela, setBuscaTabela] = useState('')
+  const drawerRef = useRef(null)
+  const DetailOverlay = workspaceView ? 'dialog' : 'div'
+
+  useEffect(() => {
+    const drawer = drawerRef.current
+    if (drawer && !drawer.open) drawer.showModal()
+    return () => drawer?.close()
+  }, [leadSelecionado])
+
 
   function formatarClassificacao(classificacao) {
     if (!classificacao) return 'Não classificado'
@@ -101,9 +114,8 @@ function LeadsTable({
 
   return (
     <>
-      <div className="overflow-hidden rounded-2xl border border-white/[0.08] bg-gradient-to-b from-[#111622]/95 via-[#0e131d]/95 to-[#090c12] shadow-xl backdrop-blur-xl">
-        {/* Table Top Header */}
-        <div className="flex flex-col gap-3 border-b border-white/[0.06] p-5 sm:flex-row sm:items-center sm:justify-between">
+      <div className={(workspaceView ? opportunityView ? "leads-results opportunity-results" : "leads-results" : panelClassName) || "overflow-hidden rounded-2xl border border-white/[0.08] bg-gradient-to-b from-[#111622]/95 via-[#0e131d]/95 to-[#090c12] shadow-xl backdrop-blur-xl"}>
+        {!workspaceView && <div className="flex flex-col gap-3 border-b border-white/[0.06] p-5 sm:flex-row sm:items-center sm:justify-between">
           <div className="space-y-1">
             <div className="flex items-center gap-2.5">
               <h3 className="text-base font-bold text-white tracking-tight">
@@ -127,6 +139,7 @@ function LeadsTable({
                 type="text"
                 value={buscaTabela}
                 onChange={(e) => setBuscaTabela(e.target.value)}
+                aria-label="Filtrar leads nesta lista"
                 placeholder="Filtrar nesta lista..."
                 className="h-8.5 w-full sm:w-56 rounded-xl border border-white/[0.08] bg-white/[0.02] pl-8.5 pr-3 text-xs text-slate-200 placeholder:text-slate-500 focus:outline-none focus:border-rose-500/40 focus:ring-1 focus:ring-rose-500/30 transition-all"
               />
@@ -143,16 +156,18 @@ function LeadsTable({
           )}
         </div>
 
+        }
+
         {/* Table View */}
         <div className="overflow-x-auto">
-          <table className="w-full text-left text-xs">
+          <table aria-label={opportunityView ? "Oportunidades por score" : workspaceView ? "Leads encontrados" : undefined} className="w-full text-left text-xs">
             <thead className="border-b border-white/[0.06] bg-white/[0.02]">
               <tr className="font-semibold uppercase tracking-wider text-slate-400 text-[10px]">
                 <th className="px-6 py-3.5">Lead / Contato</th>
                 <th className="px-6 py-3.5">Categoria</th>
-                <th className="px-6 py-3.5">Necessidade Identificada</th>
+                <th className="px-6 py-3.5">{opportunityView ? "Necessidade e próximo passo" : "Necessidade Identificada"}</th>
                 <th className="px-6 py-3.5">Prioridade</th>
-                <th className="px-6 py-3.5">Score Preditivo</th>
+                <th className="px-6 py-3.5" aria-sort={opportunityView ? "descending" : undefined}>Score Preditivo</th>
                 <th className="px-6 py-3.5">Temperatura</th>
                 <th className="px-6 py-3.5 text-right">Ação</th>
               </tr>
@@ -177,7 +192,7 @@ function LeadsTable({
                   <td colSpan="7" className="px-6 py-14 text-center text-slate-400">
                     {buscaTabela
                       ? `Nenhum lead encontrado para "${buscaTabela}".`
-                      : 'Nenhum lead registrado no momento.'}
+                      : emptyMessage || (workspaceView ? 'Nenhum lead corresponde aos filtros atuais.' : 'Nenhum lead registrado no momento.')}
                   </td>
                 </tr>
               ) : (
@@ -196,13 +211,18 @@ function LeadsTable({
                       {/* Coluna 1: Lead ID & Timestamp */}
                       <td className="px-6 py-4">
                         <div className="flex items-center gap-3">
-                          <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-white/10 bg-white/5 font-mono text-xs font-bold text-slate-200 group-hover:border-rose-500/40 group-hover:bg-rose-500/10 group-hover:text-rose-300 transition-colors">
+                          {!workspaceView && <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-white/10 bg-white/5 font-mono text-xs font-bold text-slate-200 group-hover:border-rose-500/40 group-hover:bg-rose-500/10 group-hover:text-rose-300 transition-colors">
                             #{lead.id}
-                          </div>
+                          </div>}
                           <div className="min-w-0">
-                            <span className="font-semibold text-slate-100 group-hover:text-white transition-colors">
-                              Lead #{lead.id}
-                            </span>
+                            {opportunityView ? (
+                              <button type="button" className="opportunity-lead" aria-label={`Abrir lead #${lead.id}`} onClick={(event) => {
+                                event.stopPropagation()
+                                setLeadSelecionado(lead)
+                              }}>Lead #{lead.id}</button>
+                            ) : (
+                              <span className="font-semibold text-slate-100 group-hover:text-white transition-colors">Lead #{lead.id}</span>
+                            )}
                             <div className="flex items-center gap-1.5 text-[10px] text-slate-500 mt-0.5">
                               <Clock size={10} />
                               <span>{formatarData(lead.created_at)}</span>
@@ -225,6 +245,12 @@ function LeadsTable({
                             <span className="text-slate-600 italic">Não informada</span>
                           )}
                         </p>
+                        {opportunityView && (
+                          <p className="opportunity-next">
+                            <span>Próximo passo</span>
+                            {lead.proximo_passo?.trim() || 'Não registrado'}
+                          </p>
+                        )}
                       </td>
 
                       {/* Coluna 4: Prioridade & Requer Humano */}
@@ -309,15 +335,23 @@ function LeadsTable({
 
       {/* Modal / Sheet de Detalhes do Lead (Glassmorphism Dark) */}
       {leadSelecionado && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-md p-4 animate-in fade-in duration-200"
-          onClick={() => setLeadSelecionado(null)}
+        <DetailOverlay
+          ref={workspaceView ? drawerRef : undefined}
+          aria-labelledby={workspaceView ? 'lead-detail-title' : undefined}
+          className={workspaceView ? 'lead-drawer' : 'fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-md p-4'}
+          onCancel={workspaceView ? (event) => {
+            event.preventDefault()
+            setLeadSelecionado(null)
+          } : undefined}
+          onClick={(event) => {
+            if (event.target === event.currentTarget) setLeadSelecionado(null)
+          }}
         >
           <section
-            role="dialog"
-            aria-modal="true"
+            role={workspaceView ? undefined : "dialog"}
+            aria-modal={workspaceView ? undefined : true}
             aria-labelledby="lead-detail-title"
-            className="max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-3xl border border-white/[0.1] bg-[#0E121B] shadow-2xl shadow-black ring-1 ring-white/10"
+            className={workspaceView ? "lead-drawer-content" : "max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-3xl border border-white/[0.1] bg-[#0E121B] shadow-2xl shadow-black ring-1 ring-white/10"}
             onClick={(event) => event.stopPropagation()}
           >
             {/* Modal Header */}
@@ -336,7 +370,7 @@ function LeadsTable({
                   id="lead-detail-title"
                   className="mt-2 text-xl font-bold tracking-tight text-white"
                 >
-                  Diagnóstico de Inteligência Comercial
+                  {workspaceView ? "Detalhes do lead" : "Diagnóstico de Inteligência Comercial"}
                 </h2>
               </div>
               <button
@@ -472,7 +506,7 @@ function LeadsTable({
               </button>
             </div>
           </section>
-        </div>
+        </DetailOverlay>
       )}
     </>
   )

@@ -1,111 +1,60 @@
-
-import { useMemo } from 'react'
-import StatCard from '../components/StatCard'
+import { useMemo, useState } from 'react'
+import { Headset } from 'lucide-react'
 import LeadsTable from '../components/LeadsTable'
 
-import {
-  Target,
-  Flame,
-  Headset,
-} from 'lucide-react'
+export default function OpportunitiesPage({ leads = [], loading = false }) {
+  const [apenasAtendimento, setApenasAtendimento] = useState(false)
+  const oportunidades = useMemo(() => leads
+    .filter((lead) => ['quente', 'muito quente'].includes(lead.classificacao_lead?.toLowerCase()))
+    .sort((a, b) => (b.lead_score || 0) - (a.lead_score || 0)), [leads])
 
-function OpportunitiesPage({ leads = [], loading = false }) {
-  // Filtra e ordena as oportunidades pelo score preditivo
-  const oportunidades = useMemo(() => {
-    return leads
-      .filter((lead) => {
-        const classificacao = lead.classificacao_lead?.toLowerCase()
-
-        return (
-          classificacao === 'quente' ||
-          classificacao === 'muito quente'
-        )
-      })
-      .sort((a, b) => (b.lead_score || 0) - (a.lead_score || 0))
-  }, [leads])
-
-  // Leads que precisam de intervenção humana
-  const precisamDeAtendimento = oportunidades.filter(
-    (lead) => lead.precisa_de_humano === true
-  )
-
-  // Maior score preditivo encontrado
-  const maiorScore =
-    oportunidades.length > 0
-      ? oportunidades[0].lead_score ?? 0
-      : 0
+  const precisamDeAtendimento = oportunidades.filter((lead) => lead.precisa_de_humano === true)
+  const maiorScore = oportunidades[0]?.lead_score ?? 0
+  const lista = apenasAtendimento ? precisamDeAtendimento : oportunidades
 
   return (
-    <div className="p-6 md:p-8 max-w-[1600px] mx-auto space-y-7">
+    <div className="mx-auto max-w-[1440px] space-y-6 p-4 sm:p-6 lg:p-8">
+      <header>
+        <h1 className="text-[28px] font-semibold leading-tight">Oportunidades comerciais</h1>
+        <p className="mt-2 text-sm text-slate-400">Revise os leads quentes e muito quentes em ordem de score e veja quem precisa de atendimento.</p>
+      </header>
 
-      {/* Page Title & Header */}
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between border-b border-white/[0.05] pb-6">
+      <dl className="dashboard-panel opportunity-summary" aria-label="Resumo das oportunidades" aria-busy={loading}>
         <div>
-          <div className="flex items-center gap-3 flex-wrap">
-            <h1 className="text-2xl font-extrabold tracking-tight text-white sm:text-3xl">
-              Oportunidades
-            </h1>
-
-            <div className="flex items-center gap-1.5 rounded-full border border-rose-500/30 bg-rose-500/10 px-2.5 py-0.5 text-[11px] font-semibold text-rose-300">
-              <Target size={12} />
-              <span>Pipeline Comercial</span>
-            </div>
-          </div>
-
-          <p className="mt-1.5 text-xs text-slate-400 max-w-2xl leading-relaxed">
-            Identificação e priorização de leads com maior potencial de
-            conversão, orientando as próximas ações comerciais.
-          </p>
+          <dt>Oportunidades na fila</dt>
+          <dd>{loading ? '…' : oportunidades.length}</dd>
         </div>
+        <div>
+          <dt>Maior score</dt>
+          <dd>{loading ? '…' : maiorScore} {!loading && <span>/ 100</span>}</dd>
+        </div>
+        <div>
+          <dt>Requerem atendimento humano</dt>
+          <dd>{loading ? '…' : precisamDeAtendimento.length}</dd>
+        </div>
+      </dl>
 
-        <span className="rounded-full border border-white/[0.08] bg-white/[0.02] px-3.5 py-2 text-xs font-medium text-slate-300 shrink-0">
-          {oportunidades.length} oportunidades
-        </span>
-      </div>
-
-      {/* Primary KPI Metrics Grid */}
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
-
-        <StatCard
-          title="Oportunidades Ativas"
-          value={loading ? '...' : oportunidades.length}
-          description="Leads classificados como quentes"
-          icon={Target}
-          comparisonLabel="Base ativa"
+      <section className="dashboard-panel overflow-hidden" aria-labelledby="oportunidades-titulo">
+        <div className="opportunity-toolbar">
+          <div>
+            <h2 id="oportunidades-titulo" className="text-base font-semibold">Fila de oportunidades</h2>
+            <p className="mt-1 text-sm text-slate-400" role="status">{loading ? 'Carregando oportunidades' : `${lista.length} de ${oportunidades.length} · maior score primeiro`}</p>
+          </div>
+          <label className="dashboard-control">
+            <input type="checkbox" checked={apenasAtendimento} onChange={(event) => setApenasAtendimento(event.target.checked)} />
+            <Headset size={16} aria-hidden="true" />
+            Só com atendimento humano
+          </label>
+        </div>
+        <LeadsTable
+          leads={lista}
+          loading={loading}
+          hideInternalSearch
+          workspaceView
+          opportunityView
+          emptyMessage={apenasAtendimento ? 'Nenhuma oportunidade requer atendimento humano.' : 'Nenhum lead quente ou muito quente na base.'}
         />
-
-        <StatCard
-          title="Maior Score Preditivo"
-          value={loading ? '...' : maiorScore}
-          description="Lead com maior propensão de conversão"
-          icon={Flame}
-          trend="Alta intenção"
-          trendPositive={true}
-          highlight={true}
-          comparisonLabel="/100"
-        />
-
-        <StatCard
-          title="Intervenção Humana"
-          value={loading ? '...' : precisamDeAtendimento.length}
-          description="Leads que requerem contato da equipe"
-          icon={Headset}
-          comparisonLabel="Ação necessária"
-        />
-
-      </div>
-
-      {/* Pipeline Prioritário de Vendas - Reutiliza LeadsTable */}
-      <LeadsTable
-        leads={oportunidades}
-        loading={loading}
-        title="Pipeline Prioritário de Vendas"
-        subtitle="Oportunidades comerciais de maior potencial, ordenadas pelo score preditivo de IA."
-        hideInternalSearch={true}
-      />
-
+      </section>
     </div>
   )
 }
-
-export default OpportunitiesPage
