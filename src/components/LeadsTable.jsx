@@ -208,14 +208,14 @@ function LeadsTable({
                     <tr
                       key={lead.id}
                       onClick={() => setLeadSelecionado(lead)}
-                      className={`group cursor-pointer transition-all duration-150 hover:bg-white/[0.04] ${
-                        isMuitoQuente ? 'bg-rose-500/[0.025]' : ''
+                      className={`group cursor-pointer transition-all duration-150 hover:bg-blue-primary/10 focus-within:bg-blue-primary/10 ${
+                        isMuitoQuente ? 'bg-blue-primary/[0.025]' : ''
                       }`}
                     >
                       {/* Coluna 1: Lead ID & Timestamp */}
                       <td className="px-6 py-4">
                         <div className="flex items-center gap-3">
-                          {!workspaceView && <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-white/10 bg-white/5 font-mono text-xs font-bold text-slate-200 group-hover:border-rose-500/40 group-hover:bg-rose-500/10 group-hover:text-rose-300 transition-colors">
+                          {!workspaceView && <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-white/10 bg-white/5 font-mono text-xs font-bold text-slate-200 group-hover:border-blue-primary/40 group-hover:bg-blue-primary/10 group-hover:text-blue-200 group-focus-within:border-blue-primary/40 group-focus-within:bg-blue-primary/10 group-focus-within:text-blue-200 transition-colors">
                             #{lead.id}
                           </div>}
                           <div className="min-w-0">
